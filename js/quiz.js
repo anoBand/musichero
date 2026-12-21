@@ -168,6 +168,7 @@ function answer(i) {
   const doneQuests = Store.answer({
     type: q.type, id: inReview && state.session.item ? state.session.item.id : q.itemId, mode: q.mode, ok: ok, review: inReview, xp: gain
   });
+  if (q.type === 'prog' && q.prog) noteHeard(q);
 
   const btns = $('#opts').children;
   let correctLetter = '';

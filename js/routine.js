@@ -1,4 +1,5 @@
 /* 오늘의 루틴: ① 드론 + 도수 부르기 5분 ② 코드 진행 퀴즈 10분 ③ 오늘의 프레이즈.
+   기타 있는 날(토글, 그날만): 프레이즈 짚기, 블루스 스케일 책 릭, 퀴즈 진행 같이 치기. 폰 루틴 완료·연속 일수와는 별개.
    The top part has no DOM (tested); the screen functions below it are called from main.js.
    Routine days and phrases are kept on this device only (not part of the synced log). */
 const DRONE_SEC = 300, ROUTINE_QUIZ_SEC = 600;
@@ -22,11 +23,19 @@ function addDaysR(k, n) {
   const dt = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n));
   return dt.getUTCFullYear() + '-' + String(dt.getUTCMonth() + 1).padStart(2, '0') + '-' + String(dt.getUTCDate()).padStart(2, '0');
 }
+/* guitar day: the key to move today's lick into, round the circle of fourths one step a day */
+const MOVE_KEYS = [0, 5, 10, 3, 8, 1, 6, 11, 4, 9, 2, 7];
+function moveKeyFor(k) { return MOVE_KEYS[((dayNumber(k) % 12) + 12) % 12]; }
+/* progressions heard in the quiz today: newest first, one per progression and key, at most 8 */
+function addHeard(list, h) {
+  return [h].concat((list || []).filter((x) => !(x.id === h.id && x.key === h.key))).slice(0, 8);
+}
+function guitarDone(d) { return !!(d && d.gPhrase && d.lick && d.lick.sing && d.lick.play && d.lick.move && d.gProg); }
 /* "3 2 1", "E D C", "3,2,1" → 3 notes; a phrase is 2–4 notes */
 function phraseNoteCount(s) { return String(s).trim().split(/[\s,·-]+/).filter(Boolean).length; }
 
 if (typeof module !== 'undefined') {
-  module.exports = { DEGREE_SEMI, TARGET_PAIRS, targetsFor, routineDay, routineDone, routineStreak, addDaysR, phraseNoteCount };
+  module.exports = { DEGREE_SEMI, TARGET_PAIRS, targetsFor, moveKeyFor, addHeard, guitarDone, routineDay, routineDone, routineStreak, addDaysR, phraseNoteCount };
 }
 
 /* ---- device storage ---- */
@@ -43,6 +52,8 @@ const RoutineStore = {
     return a.days[k];
   },
   streak() { return routineStreak(this.all().days, today()); },
+  book() { return this.all().book || ''; },
+  setBook(t) { const a = this.all(); a.book = t; try { localStorage.setItem(this.KEY, JSON.stringify(a)); } catch (e) {} },
   phrases() { try { return JSON.parse(localStorage.getItem(this.PHRASES)) || []; } catch (e) { return []; } },
   savePhrases(list) { localStorage.setItem(this.PHRASES, JSON.stringify(list)); }
 };
@@ -97,7 +108,7 @@ async function playDegree(midi) {
 }
 
 /* ---- screen ---- */
-let routineQuiz = false;           /* the progression quiz was started from the routine: its time counts */
+let routineQuiz = false;           /* 'phone' or 'guitar' when the progression quiz was started from the routine: its time counts */
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 function noteLabel(pc) { return keyLabel(keyObj('major', ((pc % 12) + 12) % 12)); }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
@@ -114,6 +125,7 @@ function renderRoutineSteps() {
   [['drone', '① 드론'], ['quiz', '② 퀴즈'], ['phrase', '③ 프레이즈']].forEach((s) => {
     box.appendChild(el('span', 'rt-step' + (d[s[0]] ? ' done' : ''), (d[s[0]] ? '✓ ' : '') + s[1]));
   });
+  if (d.guitarDay) box.appendChild(el('span', 'rt-step' + (guitarDone(d) ? ' done' : ''), (guitarDone(d) ? '✓ ' : '') + '🎸 기타'));
   $('#rt-streak').textContent = routineSummary();
 }
 function renderTonic() {
@@ -153,7 +165,59 @@ function renderRoutineQuiz() {
   bar.hidden = !routineQuiz;
   bar.classList.toggle('done', !!d.quiz);
   $('#rt-quizbar-time').textContent = d.quiz ? '✓ ' + fmtTime(d.quizSec) : fmtTime(Math.max(0, ROUTINE_QUIZ_SEC - d.quizSec));
-  $('#rt-quizbar-label').textContent = d.quiz ? '오늘의 루틴 · 퀴즈 10분 끝!' : '오늘의 루틴 · 퀴즈 10분';
+  $('#rt-quizbar-label').textContent = routineQuiz === 'guitar' ? '기타 · 답한 뒤 배킹에 맞춰 같이 쳐 보세요'
+    : d.quiz ? '오늘의 루틴 · 퀴즈 10분 끝!' : '오늘의 루틴 · 퀴즈 10분';
+}
+function renderGuitar() {
+  const d = RoutineStore.day();
+  const on = !!d.guitarDay;
+  $('#rt-guitar-toggle').setAttribute('aria-pressed', String(on));
+  $('#rt-guitar').hidden = !on;
+  if (!on) return;
+  const mark = (sel, v) => { const b = $(sel); b.setAttribute('aria-pressed', String(!!v)); b.textContent = v ? '✓ 했어요' : '했어요'; };
+  /* 1. saved phrases: one string first, then one position */
+  const ul = $('#rt-g-phrases');
+  ul.textContent = '';
+  const list = RoutineStore.phrases();
+  $('#rt-g-none').hidden = list.length > 0;
+  list.forEach((p) => {
+    const li = el('li', 'rt-gphrase');
+    const t = el('div', 'rg-text');
+    t.append(el('strong', '', p.song || '(곡 이름 없음)'), el('span', 'rp-notes', p.notes));
+    if (p.memo) t.appendChild(el('span', 'rp-memo', p.memo));
+    const chips = el('div', 'rg-chips');
+    [['line', '한 줄'], ['pos', '한 포지션']].forEach((c) => {
+      const b = el('button', 'chip', (p[c[0]] ? '✓ ' : '') + c[1]);
+      b.type = 'button'; b.dataset.id = p.id; b.dataset.m = c[0];
+      b.setAttribute('aria-pressed', String(!!p[c[0]]));
+      chips.appendChild(b);
+    });
+    li.append(t, chips);
+    ul.appendChild(li);
+  });
+  mark('#rt-g1-done', d.gPhrase);
+  /* 2. blues scale book: sing, play, move to another key */
+  const lick = d.lick || {};
+  $$('#rt-lick button').forEach((b) => b.setAttribute('aria-pressed', String(!!lick[b.dataset.s])));
+  $('#rt-move-key').textContent = '오늘 옮길 키: ' + noteLabel(moveKeyFor(today()));
+  /* 3. progressions heard in the quiz today */
+  const hl = $('#rt-heard');
+  hl.textContent = '';
+  (d.heard || []).forEach((h) => {
+    const li = el('li', 'rt-heard-item');
+    li.append(el('span', 'rh-key', h.key), el('strong', 'rh-chords', h.chords), el('span', 'rh-roman', h.roman + (h.name ? ' · ' + h.name : '')));
+    hl.appendChild(li);
+  });
+  $('#rt-heard-none').hidden = !!(d.heard && d.heard.length);
+  mark('#rt-g3-done', d.gProg);
+}
+/* called by the quiz after any progression answer (any quiz, not just the routine) */
+function noteHeard(q) {
+  try {
+    RoutineStore.update((d) => Object.assign(d, { heard: addHeard(d.heard, {
+      id: q.prog.id, roman: q.prog.roman, name: q.prog.name || '', key: keyLabel(q.key) + ' ' + modeWord(q.mode), chords: chordText(q.chords)
+    }) }));
+  } catch (e) {}
 }
 let phraseDelArmed = null;
 function renderPhrases() {
@@ -184,11 +248,11 @@ function openRoutine() {
   $('#rt-date').textContent = (now.getMonth() + 1) + '월 ' + now.getDate() + '일 (' + WEEK[now.getDay()] + ')';
   $('#rt-vol').value = String(droneVolume());
   show('routine');
-  renderRoutineSteps(); renderTonic(); renderDrone(); renderRoutineQuiz(); renderPhrases();
+  renderRoutineSteps(); renderTonic(); renderDrone(); renderRoutineQuiz(); renderPhrases(); renderGuitar();
 }
-function startRoutineQuiz() {
+function startRoutineQuiz(mode) {
   stopDrone();
-  routineQuiz = true;
+  routineQuiz = mode === 'guitar' ? 'guitar' : 'phone';
   startSession('prog');
   renderRoutineQuiz();
 }
@@ -236,7 +300,35 @@ function wireRoutine() {
     Store.setPref('droneVol', v);
   });
   $('#rt-drone-done').addEventListener('click', () => { RoutineStore.update((d) => Object.assign(d, { drone: true })); renderDrone(); renderRoutineSteps(); });
-  $('#rt-quiz-go').addEventListener('click', startRoutineQuiz);
+  $('#rt-quiz-go').addEventListener('click', () => startRoutineQuiz('phone'));
+  $('#rt-g-quiz').addEventListener('click', () => startRoutineQuiz('guitar'));
+  $('#rt-guitar-toggle').addEventListener('click', () => {
+    RoutineStore.update((d) => Object.assign(d, { guitarDay: !d.guitarDay }));
+    renderGuitar(); renderRoutineSteps();
+  });
+  const flip = (key) => () => { RoutineStore.update((d) => { d[key] = !d[key]; return d; }); renderGuitar(); renderRoutineSteps(); };
+  $('#rt-g1-done').addEventListener('click', flip('gPhrase'));
+  $('#rt-g3-done').addEventListener('click', flip('gProg'));
+  $('#rt-lick').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-s]');
+    if (!b) return;
+    RoutineStore.update((d) => { d.lick = Object.assign({}, d.lick); d.lick[b.dataset.s] = !d.lick[b.dataset.s]; return d; });
+    renderGuitar(); renderRoutineSteps();
+  });
+  const book = $('#rt-book');
+  book.value = RoutineStore.book();
+  book.addEventListener('change', () => RoutineStore.setBook(book.value.trim()));
+  $('#rt-g-phrases').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-m]');
+    if (!b) return;
+    RoutineStore.savePhrases(RoutineStore.phrases().map((p) => {
+      if (p.id !== b.dataset.id) return p;
+      const n = Object.assign({}, p);
+      if (n[b.dataset.m]) delete n[b.dataset.m]; else n[b.dataset.m] = true;
+      return n;
+    }));
+    renderGuitar();
+  });
   $('#rt-quizbar-back').addEventListener('click', openRoutine);
   $('#routine-back').addEventListener('click', showHome);
 
@@ -254,7 +346,7 @@ function wireRoutine() {
     catch (err) { $('#rt-phrase-note').textContent = '저장하지 못했어요. 이 환경에서는 기기에 저장할 수 없어요.'; return; }
     RoutineStore.update((d) => Object.assign(d, { phrase: true }));
     form.reset();
-    renderPhrases(); renderRoutineSteps();
+    renderPhrases(); renderRoutineSteps(); renderGuitar();
   });
   /* delete asks twice, like 기록 초기화 */
   $('#rt-phrases').addEventListener('click', (e) => {
@@ -263,7 +355,7 @@ function wireRoutine() {
     if (phraseDelArmed && phraseDelArmed.id === b.dataset.id) {
       clearTimeout(phraseDelArmed.t); phraseDelArmed = null;
       RoutineStore.savePhrases(RoutineStore.phrases().filter((p) => p.id !== b.dataset.id));
-      renderPhrases();
+      renderPhrases(); renderGuitar();
       return;
     }
     if (phraseDelArmed) clearTimeout(phraseDelArmed.t);

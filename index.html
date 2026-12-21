@@ -247,6 +247,7 @@
       <p class="lead"><span id="rt-date"></span> · <span id="rt-streak"></span></p>
     </header>
     <div class="rt-steps" id="rt-steps"></div>
+    <button class="chip rt-guitar-toggle" type="button" id="rt-guitar-toggle" aria-pressed="false">🎸 오늘은 기타 있는 날</button>
 
     <div class="panel">
       <div class="section">
@@ -287,6 +288,37 @@
         <p class="note" id="rt-phrase-note"></p>
         <h2 id="rt-phrase-count"></h2>
         <ul class="rt-phrases" id="rt-phrases"></ul>
+      </div>
+    </div>
+
+    <div class="panel rt-guitar" id="rt-guitar" hidden>
+      <div class="section">
+        <h2>🎸 기타 있는 날</h2>
+        <p class="note">기타를 잡은 날만 해요. 위 폰 루틴의 완료·연속 일수에는 들어가지 않아요.</p>
+      </div>
+      <div class="section">
+        <div class="rt-ghead"><b>1. 프레이즈 짚기</b><button class="chip" type="button" id="rt-g1-done" aria-pressed="false">했어요</button></div>
+        <p class="note">저장해 둔 프레이즈를 먼저 한 줄 위에서 짚고, 되면 한 포지션 안에서 짚어 보세요. 해 본 방법을 눌러 표시해 두면 다음에도 남아요.</p>
+        <p class="note" id="rt-g-none" hidden>저장된 프레이즈가 없어요. 위 ③에서 적어 두세요.</p>
+        <ul class="rt-gphrases" id="rt-g-phrases"></ul>
+      </div>
+      <div class="section">
+        <div class="rt-ghead"><b>2. 블루스 스케일 책 진도</b></div>
+        <p class="note">『블루스로 익히는 프로급 스케일 워크』 오늘 릭: 먼저 소리 내어 부르고, 기타로 치고, 다른 키로 옮겨 쳐요.</p>
+        <input class="rt-book" id="rt-book" placeholder="지금 진도 (예: 2장 릭 5, 48쪽)" autocomplete="off" aria-label="블루스 스케일 책 진도">
+        <div class="chips rt-lick" id="rt-lick" role="group" aria-label="릭 연습 순서">
+          <button class="chip" type="button" data-s="sing" aria-pressed="false">① 부르기</button>
+          <button class="chip" type="button" data-s="play" aria-pressed="false">② 치기</button>
+          <button class="chip" type="button" data-s="move" aria-pressed="false">③ 다른 키로</button>
+        </div>
+        <p class="note" id="rt-move-key"></p>
+      </div>
+      <div class="section">
+        <div class="rt-ghead"><b>3. 퀴즈 진행 같이 치기</b><button class="chip" type="button" id="rt-g3-done" aria-pressed="false">했어요</button></div>
+        <p class="note">답을 고른 뒤에도 배킹이 계속 돌고 코드가 보여요. 그때 기타로 같이 쳐 보세요. 오늘 퀴즈에서 들은 진행:</p>
+        <p class="note" id="rt-heard-none">아직 없어요. 코드 진행 퀴즈를 풀면 여기에 쌓여요.</p>
+        <ul class="rt-heard" id="rt-heard"></ul>
+        <button class="primary" type="button" id="rt-g-quiz">코드 진행 퀴즈에서 같이 치기</button>
       </div>
     </div>
   </section>

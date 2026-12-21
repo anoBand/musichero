@@ -37,3 +37,21 @@ test('phrase is counted in notes', () => {
   assert.equal(R.phraseNoteCount('b3-2'), 2);
   assert.equal(R.phraseNoteCount('  '), 0);
 });
+
+test('guitar day: key to move the lick into, heard progressions, done', () => {
+  const t = '2026-12-21';
+  const k0 = R.moveKeyFor(t), k1 = R.moveKeyFor(R.addDaysR(t, 1));
+  assert.equal((k1 - k0 + 12) % 12, 5, 'one step round the circle of fourths a day');
+  assert.equal(R.moveKeyFor(R.addDaysR(t, 12)), k0);
+  let h = R.addHeard(undefined, { id: 'axis', key: 'C 메이저' });
+  h = R.addHeard(h, { id: 'turn', key: 'C 메이저' });
+  h = R.addHeard(h, { id: 'axis', key: 'C 메이저' });
+  assert.deepEqual(h.map((x) => x.id), ['axis', 'turn'], 'newest first, no repeats');
+  h = R.addHeard(h, { id: 'axis', key: 'G 메이저' });
+  assert.equal(h.length, 3, 'same progression in another key is kept');
+  for (let i = 0; i < 20; i++) h = R.addHeard(h, { id: 'p' + i, key: 'C' });
+  assert.equal(h.length, 8);
+  assert.equal(R.guitarDone({ gPhrase: true, lick: { sing: true, play: true }, gProg: true }), false);
+  assert.equal(R.guitarDone({ gPhrase: true, lick: { sing: true, play: true, move: true }, gProg: true }), true);
+  assert.equal(R.routineDone({ drone: true, quiz: true, phrase: true, guitarDay: true }), true, 'guitar part does not change the phone routine');
+});
