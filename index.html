@@ -251,17 +251,18 @@
 
     <div class="panel">
       <div class="section">
-        <h2>① 드론 + 도수 부르기 · 5분</h2>
-        <p class="note">으뜸음을 고르고 드론을 켠 채, 목표 도수를 소리 내어 불러 보세요. 맞는지는 버튼을 눌러 확인해요.</p>
-        <div class="chips rt-tonics" id="rt-tonics" role="group" aria-label="으뜸음"></div>
+        <h2>① 드론 위 도수 맞히기 · 5분</h2>
+        <p class="note">이어폰을 끼고 시작하세요. 드론(으뜸음)이 깔린 채로 음 하나가 울리면 몇 도인지 고르세요. 오늘의 도수 두 개가 더 자주 나와요.</p>
+        <div class="rt-ear-head"><span id="rt-ear-key"></span><span id="rt-ear-score"></span></div>
         <div class="rt-row">
-          <button class="ghost rt-drone" type="button" id="rt-drone" aria-pressed="false">▶ 드론 켜기</button>
-          <label class="rt-vol">음량 <input type="range" id="rt-vol" min="0.1" max="1" step="0.05" value="0.6"></label>
+          <button class="ghost rt-drone" type="button" id="rt-ear-go" aria-pressed="false">▶ 시작</button>
+          <button class="ghost" type="button" id="rt-ear-again" disabled>다시 듣기</button>
+          <label class="rt-vol">음량 <input type="range" class="rt-vol-in" min="0.1" max="1" step="0.05" value="0.6" aria-label="드론 음량"></label>
         </div>
         <div class="meter"><i id="rt-drone-bar" style="width:0%"></i></div>
         <div class="rt-time"><span id="rt-drone-time"></span><button class="ghost" type="button" id="rt-drone-done">완료로 표시</button></div>
-        <p class="rt-target-text" id="rt-target-text"></p>
-        <div class="rt-targets" id="rt-targets"></div>
+        <p class="rt-ear-status" id="rt-ear-status" role="status" aria-live="polite"></p>
+        <div class="rt-ear-pad" id="rt-ear-pad" role="group" aria-label="도수"></div>
       </div>
     </div>
 
@@ -297,13 +298,24 @@
         <p class="note">기타를 잡은 날만 해요. 위 폰 루틴의 완료·연속 일수에는 들어가지 않아요.</p>
       </div>
       <div class="section">
-        <div class="rt-ghead"><b>1. 프레이즈 짚기</b><button class="chip" type="button" id="rt-g1-done" aria-pressed="false">했어요</button></div>
+        <div class="rt-ghead"><b>1. 드론 깔고 지판에서 도수 짚기</b><button class="chip" type="button" id="rt-g0-done" aria-pressed="false">했어요</button></div>
+        <p class="note">으뜸음을 고르고 드론을 켠 채, 오늘의 도수를 지판에서 짚어 보세요. 될 때만 같이 불러요. 버튼을 누르면 그 음이 울려서 맞는지 확인할 수 있어요.</p>
+        <div class="chips rt-tonics" id="rt-tonics" role="group" aria-label="으뜸음"></div>
+        <div class="rt-row">
+          <button class="ghost rt-drone" type="button" id="rt-drone" aria-pressed="false">▶ 드론 켜기</button>
+          <label class="rt-vol">음량 <input type="range" class="rt-vol-in" min="0.1" max="1" step="0.05" value="0.6" aria-label="드론 음량"></label>
+        </div>
+        <p class="rt-target-text" id="rt-target-text"></p>
+        <div class="rt-targets" id="rt-targets"></div>
+      </div>
+      <div class="section">
+        <div class="rt-ghead"><b>2. 프레이즈 짚기</b><button class="chip" type="button" id="rt-g1-done" aria-pressed="false">했어요</button></div>
         <p class="note">저장해 둔 프레이즈를 먼저 한 줄 위에서 짚고, 되면 한 포지션 안에서 짚어 보세요. 해 본 방법을 눌러 표시해 두면 다음에도 남아요.</p>
         <p class="note" id="rt-g-none" hidden>저장된 프레이즈가 없어요. 위 ③에서 적어 두세요.</p>
         <ul class="rt-gphrases" id="rt-g-phrases"></ul>
       </div>
       <div class="section">
-        <div class="rt-ghead"><b>2. 블루스 스케일 책 진도</b></div>
+        <div class="rt-ghead"><b>3. 블루스 스케일 책 진도</b></div>
         <p class="note">『블루스로 익히는 프로급 스케일 워크』 오늘 릭: 먼저 소리 내어 부르고, 기타로 치고, 다른 키로 옮겨 쳐요.</p>
         <input class="rt-book" id="rt-book" placeholder="지금 진도 (예: 2장 릭 5, 48쪽)" autocomplete="off" aria-label="블루스 스케일 책 진도">
         <div class="chips rt-lick" id="rt-lick" role="group" aria-label="릭 연습 순서">
@@ -314,7 +326,7 @@
         <p class="note" id="rt-move-key"></p>
       </div>
       <div class="section">
-        <div class="rt-ghead"><b>3. 퀴즈 진행 같이 치기</b><button class="chip" type="button" id="rt-g3-done" aria-pressed="false">했어요</button></div>
+        <div class="rt-ghead"><b>4. 퀴즈 진행 같이 치기</b><button class="chip" type="button" id="rt-g3-done" aria-pressed="false">했어요</button></div>
         <p class="note">답을 고른 뒤에도 배킹이 계속 돌고 코드가 보여요. 그때 기타로 같이 쳐 보세요. 오늘 퀴즈에서 들은 진행:</p>
         <p class="note" id="rt-heard-none">아직 없어요. 코드 진행 퀴즈를 풀면 여기에 쌓여요.</p>
         <ul class="rt-heard" id="rt-heard"></ul>

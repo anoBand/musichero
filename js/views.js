@@ -46,7 +46,7 @@ function renderHome() {
     ql.appendChild(li);
   });
 
-  $('#routine-desc').textContent = '드론 5분 · 퀴즈 10분 · 프레이즈 — ' + routineSummary();
+  $('#routine-desc').textContent = '도수 맞히기 5분 · 퀴즈 10분 · 프레이즈 — ' + routineSummary();
   $('#store-note').hidden = Store.ok;
 }
 /* ---- records: activity calendar (17 weeks) and detailed stats ---- */

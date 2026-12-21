@@ -51,7 +51,27 @@ test('guitar day: key to move the lick into, heard progressions, done', () => {
   assert.equal(h.length, 3, 'same progression in another key is kept');
   for (let i = 0; i < 20; i++) h = R.addHeard(h, { id: 'p' + i, key: 'C' });
   assert.equal(h.length, 8);
-  assert.equal(R.guitarDone({ gPhrase: true, lick: { sing: true, play: true }, gProg: true }), false);
-  assert.equal(R.guitarDone({ gPhrase: true, lick: { sing: true, play: true, move: true }, gProg: true }), true);
+  assert.equal(R.guitarDone({ gDrone: true, gPhrase: true, lick: { sing: true, play: true }, gProg: true }), false);
+  assert.equal(R.guitarDone({ gPhrase: true, lick: { sing: true, play: true, move: true }, gProg: true }), false, 'fretboard degrees over the drone count too');
+  assert.equal(R.guitarDone({ gDrone: true, gPhrase: true, lick: { sing: true, play: true, move: true }, gProg: true }), true);
   assert.equal(R.routineDone({ drone: true, quiz: true, phrase: true, guitarDay: true }), true, 'guitar part does not change the phone routine');
+});
+
+test('ear quiz: today\'s degrees come up more often, never twice running', () => {
+  const targets = ['b3', '6'];
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const count = {};
+  let last = null;
+  for (let i = 0; i < 4000; i++) {
+    const d = R.pickEarDegree(targets, last, rnd);
+    assert.ok(R.EAR_DEGREES.includes(d));
+    assert.notEqual(d, last);
+    count[d] = (count[d] || 0) + 1;
+    last = d;
+  }
+  R.EAR_DEGREES.forEach((d) => assert.ok(count[d] > 0, d + ' comes up'));
+  const others = R.EAR_DEGREES.filter((d) => !targets.includes(d));
+  const avgOther = others.reduce((n, d) => n + count[d], 0) / others.length;
+  targets.forEach((t) => assert.ok(count[t] > avgOther * 1.5, t + ' is favoured'));
 });

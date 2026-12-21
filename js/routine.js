@@ -1,5 +1,5 @@
-/* 오늘의 루틴: ① 드론 + 도수 부르기 5분 ② 코드 진행 퀴즈 10분 ③ 오늘의 프레이즈.
-   기타 있는 날(토글, 그날만): 프레이즈 짚기, 블루스 스케일 책 릭, 퀴즈 진행 같이 치기. 폰 루틴 완료·연속 일수와는 별개.
+/* 오늘의 루틴: ① 드론 위 도수 맞히기 5분 ② 코드 진행 퀴즈 10분 ③ 오늘의 프레이즈.
+   기타 있는 날(토글, 그날만): 드론 깔고 지판에서 도수 짚기, 프레이즈 짚기, 블루스 스케일 책 릭, 퀴즈 진행 같이 치기. 폰 루틴 완료·연속 일수와는 별개.
    The top part has no DOM (tested); the screen functions below it are called from main.js.
    Routine days and phrases are kept on this device only (not part of the synced log). */
 const DRONE_SEC = 300, ROUTINE_QUIZ_SEC = 600;
@@ -30,12 +30,26 @@ function moveKeyFor(k) { return MOVE_KEYS[((dayNumber(k) % 12) + 12) % 12]; }
 function addHeard(list, h) {
   return [h].concat((list || []).filter((x) => !(x.id === h.id && x.key === h.key))).slice(0, 8);
 }
-function guitarDone(d) { return !!(d && d.gPhrase && d.lick && d.lick.sing && d.lick.play && d.lick.move && d.gProg); }
+function guitarDone(d) { return !!(d && d.gDrone && d.gPhrase && d.lick && d.lick.sing && d.lick.play && d.lick.move && d.gProg); }
+/* ear quiz over the drone: today's two degrees come up 20% of the time each, the other seven share the rest;
+   never the same degree twice running */
+const EAR_DEGREES = ['1', '2', 'b3', '3', '4', '5', '6', 'b7', '7'];
+function pickEarDegree(targets, last, rnd) {
+  rnd = rnd || Math.random;
+  for (let i = 0; i < 20; i++) {
+    const r = rnd();
+    let deg;
+    if (r < 0.4) deg = targets[r < 0.2 ? 0 : 1];
+    else { const rest = EAR_DEGREES.filter((d) => targets.indexOf(d) < 0); deg = rest[Math.min(rest.length - 1, Math.floor((r - 0.4) / 0.6 * rest.length))]; }
+    if (deg !== last) return deg;
+  }
+  return EAR_DEGREES.filter((d) => d !== last)[0];
+}
 /* "3 2 1", "E D C", "3,2,1" → 3 notes; a phrase is 2–4 notes */
 function phraseNoteCount(s) { return String(s).trim().split(/[\s,·-]+/).filter(Boolean).length; }
 
 if (typeof module !== 'undefined') {
-  module.exports = { DEGREE_SEMI, TARGET_PAIRS, targetsFor, moveKeyFor, addHeard, guitarDone, routineDay, routineDone, routineStreak, addDaysR, phraseNoteCount };
+  module.exports = { DEGREE_SEMI, TARGET_PAIRS, EAR_DEGREES, pickEarDegree, targetsFor, moveKeyFor, addHeard, guitarDone, routineDay, routineDone, routineStreak, addDaysR, phraseNoteCount };
 }
 
 /* ---- device storage ---- */
@@ -60,6 +74,7 @@ const RoutineStore = {
 
 /* ---- drone: root two slightly detuned saws, octave and fifth above, low-passed ---- */
 let drone = null;
+let droneUse = null;                /* 'ear' (phone step 1) or 'guitar' (guitar day) */
 function droneOn() { return !!drone; }
 function droneVolume() { const v = Number(Store.data.pref.droneVol); return v > 0 ? v : 0.6; }
 function droneTonic() { const t = Store.data.pref.droneTonic; return Number.isInteger(t) && t >= 0 && t < 12 ? t : 0; }
@@ -90,11 +105,85 @@ function stopDrone(fade) {
   if (!drone) return;
   const d = drone;
   drone = null;
+  droneUse = null;
   const t = ctx.currentTime, f = fade === undefined ? 0.6 : fade;
   d.out.gain.cancelScheduledValues(t);
   d.out.gain.setValueAtTime(d.out.gain.value, t);
   d.out.gain.linearRampToValueAtTime(0, t + f);
   d.oscs.forEach((o) => o.stop(t + f + 0.05));
+}
+/* ---- ear quiz over the drone ---- */
+const EAR_PER_TONIC = 12;           /* a new tonic every 12 notes */
+const ear = { tonic: 0, deg: null, n: 0, phase: 'idle', token: 0 };
+function earOn() { return droneOn() && droneUse === 'ear'; }
+function earMidi(deg) { return 55 + ((ear.tonic - 7 + 12) % 12) + DEGREE_SEMI[deg]; }   /* tonic G3 to F#4 */
+function newEarTonic() { let t; do { t = Math.floor(Math.random() * 12); } while (t === ear.tonic && ear.n); ear.tonic = t; }
+function startEar() {
+  ear.n = 0; ear.deg = null;
+  newEarTonic();
+  loadKit().catch(() => {});
+  startDrone(ear.tonic);
+  droneUse = 'ear';
+  earNext(1400);
+}
+function stopEar() { if (earOn()) stopDrone(); ear.phase = 'idle'; ear.token++; }
+function earNext(delay) {
+  const tk = ++ear.token;
+  ear.phase = 'wait';
+  renderEar(true);
+  setTimeout(() => {
+    if (tk !== ear.token || !earOn()) return;
+    if (ear.n && ear.n % EAR_PER_TONIC === 0 && ear.deg !== null) {
+      newEarTonic();
+      startDrone(ear.tonic); droneUse = 'ear';
+      ear.deg = null;
+      const st = $('#rt-ear-status');
+      st.className = 'rt-ear-status';
+      st.textContent = '으뜸음이 ' + noteLabel(ear.tonic) + '(으)로 바뀌었어요';
+      earNext(1800);
+      return;
+    }
+    ear.deg = pickEarDegree(targetsFor(today()), ear.deg);
+    ear.phase = 'ask';
+    playDegree(earMidi(ear.deg));
+    renderEar();
+  }, delay);
+}
+function earAnswer(deg) {
+  if (ear.phase !== 'ask') return;
+  const ok = deg === ear.deg;
+  ear.phase = 'shown';
+  ear.n++;
+  RoutineStore.update((d) => Object.assign(d, { earQ: (d.earQ || 0) + 1, earOk: (d.earOk || 0) + (ok ? 1 : 0) }));
+  const st = $('#rt-ear-status');
+  const name = noteLabel(ear.tonic + DEGREE_SEMI[ear.deg]);
+  st.className = 'rt-ear-status ' + (ok ? 'ok' : 'ng');
+  st.textContent = ok ? '맞았어요 · ' + ear.deg + ' (' + name + ')' : '정답 ' + ear.deg + ' (' + name + ') · 고른 답 ' + deg;
+  $$('#rt-ear-pad button').forEach((b) => {
+    b.classList.toggle('ok', b.dataset.deg === ear.deg);
+    b.classList.toggle('ng', !ok && b.dataset.deg === deg);
+  });
+  if (!ok) playDegree(earMidi(ear.deg));
+  renderEar(true);
+  earNext(ok ? 800 : 2000);
+}
+function renderEar(keepMarks) {
+  const on = earOn();
+  const d = RoutineStore.day();
+  const targets = targetsFor(today());
+  $('#rt-ear-go').textContent = on ? '■ 멈추기' : '▶ 시작';
+  $('#rt-ear-go').setAttribute('aria-pressed', String(on));
+  $('#rt-ear-again').disabled = !(on && ear.phase === 'ask');
+  $('#rt-ear-key').textContent = on ? '으뜸음 ' + noteLabel(ear.tonic) : '오늘의 도수: ' + targets.join(' · ');
+  $('#rt-ear-score').textContent = d.earQ ? '오늘 맞힘 ' + (d.earOk || 0) + '/' + d.earQ : '';
+  $$('#rt-ear-pad button').forEach((b) => {
+    b.disabled = !(on && ear.phase === 'ask');
+    b.classList.toggle('target', targets.indexOf(b.dataset.deg) >= 0);
+    if (!keepMarks) { b.classList.toggle('ok', false); b.classList.toggle('ng', false); }
+  });
+  const st = $('#rt-ear-status');
+  if (!on) { st.className = 'rt-ear-status'; st.textContent = ''; }
+  else if (ear.phase === 'ask' && !keepMarks) { st.className = 'rt-ear-status'; st.textContent = '몇 도일까요?'; }
 }
 function setDroneVolume(v) {
   if (drone) drone.out.gain.setTargetAtTime(0.16 * v, ctx.currentTime, 0.05);
@@ -122,7 +211,7 @@ function renderRoutineSteps() {
   const d = RoutineStore.day();
   const box = $('#rt-steps');
   box.textContent = '';
-  [['drone', '① 드론'], ['quiz', '② 퀴즈'], ['phrase', '③ 프레이즈']].forEach((s) => {
+  [['drone', '① 도수'], ['quiz', '② 퀴즈'], ['phrase', '③ 프레이즈']].forEach((s) => {
     box.appendChild(el('span', 'rt-step' + (d[s[0]] ? ' done' : ''), (d[s[0]] ? '✓ ' : '') + s[1]));
   });
   if (d.guitarDay) box.appendChild(el('span', 'rt-step' + (guitarDone(d) ? ' done' : ''), (guitarDone(d) ? '✓ ' : '') + '🎸 기타'));
@@ -151,9 +240,11 @@ function renderDrone() {
   const d = RoutineStore.day();
   $('#rt-drone-time').textContent = d.drone ? '✓ 5분 끝 (' + fmtTime(d.droneSec) + ')' : fmtTime(Math.max(0, DRONE_SEC - d.droneSec)) + ' 남음';
   $('#rt-drone-bar').style.width = Math.min(100, 100 * d.droneSec / DRONE_SEC) + '%';
+  const g = droneOn() && droneUse === 'guitar';
   const b = $('#rt-drone');
-  b.textContent = droneOn() ? '■ 드론 끄기' : '▶ 드론 켜기';
-  b.setAttribute('aria-pressed', String(droneOn()));
+  b.textContent = g ? '■ 드론 끄기' : '▶ 드론 켜기';
+  b.setAttribute('aria-pressed', String(g));
+  renderEar(true);
 }
 function renderRoutineQuiz() {
   const d = RoutineStore.day();
@@ -195,6 +286,7 @@ function renderGuitar() {
     li.append(t, chips);
     ul.appendChild(li);
   });
+  mark('#rt-g0-done', d.gDrone);
   mark('#rt-g1-done', d.gPhrase);
   /* 2. blues scale book: sing, play, move to another key */
   const lick = d.lick || {};
@@ -246,7 +338,7 @@ function openRoutine() {
   routineQuiz = false;
   const now = new Date();
   $('#rt-date').textContent = (now.getMonth() + 1) + '월 ' + now.getDate() + '일 (' + WEEK[now.getDay()] + ')';
-  $('#rt-vol').value = String(droneVolume());
+  $$('.rt-vol-in').forEach((x) => { x.value = String(droneVolume()); });
   show('routine');
   renderRoutineSteps(); renderTonic(); renderDrone(); renderRoutineQuiz(); renderPhrases(); renderGuitar();
 }
@@ -260,7 +352,7 @@ function startRoutineQuiz(mode) {
    nothing counts while the page is hidden */
 function routineTick() {
   if (document.hidden) return;
-  if (state.view === 'routine' && droneOn()) {
+  if (state.view === 'routine' && earOn()) {
     const d = RoutineStore.update((x) => Object.assign(x, { droneSec: x.droneSec + 1, drone: x.drone || x.droneSec + 1 >= DRONE_SEC }));
     renderDrone();
     if (d.droneSec === DRONE_SEC) renderRoutineSteps();
@@ -282,7 +374,7 @@ function wireRoutine() {
     const b = e.target.closest('button[data-pc]');
     if (!b) return;
     Store.setPref('droneTonic', Number(b.dataset.pc));
-    if (droneOn()) startDrone(droneTonic());
+    if (droneOn() && droneUse === 'guitar') { startDrone(droneTonic()); droneUse = 'guitar'; }
     renderTonic();
   });
   $('#rt-targets').addEventListener('pointerdown', (e) => {
@@ -290,23 +382,31 @@ function wireRoutine() {
     if (b) playDegree(60 + droneTonic() + Number(b.dataset.semi));
   });
   $('#rt-drone').addEventListener('click', () => {
-    if (droneOn()) stopDrone();
-    else { loadKit().catch(() => {}); startDrone(droneTonic()); }
+    if (droneOn() && droneUse === 'guitar') stopDrone();
+    else { stopEar(); loadKit().catch(() => {}); startDrone(droneTonic()); droneUse = 'guitar'; }
     renderDrone();
   });
-  $('#rt-vol').addEventListener('input', (e) => {
+  const pad = $('#rt-ear-pad');
+  EAR_DEGREES.forEach((deg) => { const b = el('button', '', deg); b.type = 'button'; b.dataset.deg = deg; pad.appendChild(b); });
+  pad.addEventListener('click', (e) => { const b = e.target.closest('button[data-deg]'); if (b) earAnswer(b.dataset.deg); });
+  $('#rt-ear-go').addEventListener('click', () => { if (earOn()) stopEar(); else startEar(); renderDrone(); });
+  $('#rt-ear-again').addEventListener('click', () => { if (earOn() && ear.phase === 'ask') playDegree(earMidi(ear.deg)); });
+  $$('.rt-vol-in').forEach((x) => x.addEventListener('input', (e) => {
     const v = Number(e.target.value);
     setDroneVolume(v);
     Store.setPref('droneVol', v);
-  });
+    $$('.rt-vol-in').forEach((y) => { if (y !== e.target) y.value = String(v); });
+  }));
   $('#rt-drone-done').addEventListener('click', () => { RoutineStore.update((d) => Object.assign(d, { drone: true })); renderDrone(); renderRoutineSteps(); });
   $('#rt-quiz-go').addEventListener('click', () => startRoutineQuiz('phone'));
   $('#rt-g-quiz').addEventListener('click', () => startRoutineQuiz('guitar'));
   $('#rt-guitar-toggle').addEventListener('click', () => {
     RoutineStore.update((d) => Object.assign(d, { guitarDay: !d.guitarDay }));
-    renderGuitar(); renderRoutineSteps();
+    if (!RoutineStore.day().guitarDay && droneOn() && droneUse === 'guitar') stopDrone();
+    renderGuitar(); renderRoutineSteps(); renderDrone();
   });
   const flip = (key) => () => { RoutineStore.update((d) => { d[key] = !d[key]; return d; }); renderGuitar(); renderRoutineSteps(); };
+  $('#rt-g0-done').addEventListener('click', flip('gDrone'));
   $('#rt-g1-done').addEventListener('click', flip('gPhrase'));
   $('#rt-g3-done').addEventListener('click', flip('gProg'));
   $('#rt-lick').addEventListener('click', (e) => {
