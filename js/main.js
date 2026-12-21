@@ -1,5 +1,7 @@
 /* Event wiring and start-up. Loaded last. */
 /* ---- wiring ---- */
+$('#m-routine').addEventListener('click', openRoutine);
+wireRoutine();
 $('#m-prog').addEventListener('click', () => openSetup('prog'));
 $('#m-key').addEventListener('click', () => openSetup('key'));
 $('#m-qual').addEventListener('click', () => openSetup('qual'));
@@ -43,7 +45,7 @@ $('#theme').addEventListener('click', () => {
 });
 applyTheme(Store.data.pref.theme || null);
 $('#start').addEventListener('click', () => startSession(state.session.kind));
-$('#quit').addEventListener('click', showHome);
+$('#quit').addEventListener('click', () => { if (routineQuiz) openRoutine(); else showHome(); });
 $('#next').addEventListener('click', () => { nextQuestion(); });
 $('#confirm').addEventListener('click', () => {
   if (state.q && state.q.type === 'prog' && state.q.free) submitWritten();

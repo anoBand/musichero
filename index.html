@@ -60,6 +60,7 @@
     <div class="section">
       <h2>연습</h2>
       <div class="modes">
+        <button class="mode routine-entry" type="button" id="m-routine"><span class="t">오늘의 루틴</span><span class="d" id="routine-desc"></span><span class="go" aria-hidden="true">›</span></button>
         <button class="mode" type="button" id="m-prog"><span class="t">코드 진행 퀴즈</span><span class="d">배킹을 듣고 어떤 진행인지 맞히기</span><span class="go" aria-hidden="true">›</span></button>
         <button class="mode" type="button" id="m-key"><span class="t">키 맞추기</span><span class="d">배킹에 음을 얹어 보며 으뜸음 찾기</span><span class="go" aria-hidden="true">›</span></button>
         <button class="mode" type="button" id="m-qual"><span class="t">코드 종류 맞추기</span><span class="d">코드 하나를 듣고 메이저, 마이너, 7 같은 종류 맞히기</span><span class="go" aria-hidden="true">›</span></button>
@@ -238,6 +239,58 @@
     <button class="primary" id="start" type="button">시작</button>
   </section>
 
+  <!-- daily routine: drone + degrees, progression quiz 10 min, phrase of the day -->
+  <section class="view" id="routine" hidden>
+    <button class="ghost back" type="button" id="routine-back">‹ 홈</button>
+    <header>
+      <h1>오늘의 루틴</h1>
+      <p class="lead"><span id="rt-date"></span> · <span id="rt-streak"></span></p>
+    </header>
+    <div class="rt-steps" id="rt-steps"></div>
+
+    <div class="panel">
+      <div class="section">
+        <h2>① 드론 + 도수 부르기 · 5분</h2>
+        <p class="note">으뜸음을 고르고 드론을 켠 채, 목표 도수를 소리 내어 불러 보세요. 맞는지는 버튼을 눌러 확인해요.</p>
+        <div class="chips rt-tonics" id="rt-tonics" role="group" aria-label="으뜸음"></div>
+        <div class="rt-row">
+          <button class="ghost rt-drone" type="button" id="rt-drone" aria-pressed="false">▶ 드론 켜기</button>
+          <label class="rt-vol">음량 <input type="range" id="rt-vol" min="0.1" max="1" step="0.05" value="0.6"></label>
+        </div>
+        <div class="meter"><i id="rt-drone-bar" style="width:0%"></i></div>
+        <div class="rt-time"><span id="rt-drone-time"></span><button class="ghost" type="button" id="rt-drone-done">완료로 표시</button></div>
+        <p class="rt-target-text" id="rt-target-text"></p>
+        <div class="rt-targets" id="rt-targets"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="section">
+        <h2>② 코드 진행 퀴즈 · 10분</h2>
+        <p class="note">퀴즈 화면에 있는 동안 10분 타이머가 돌아요. 난이도·악기는 코드 진행 퀴즈에서 마지막으로 고른 설정 그대로예요.</p>
+        <div class="meter"><i id="rt-quiz-bar" style="width:0%"></i></div>
+        <div class="rt-time"><span id="rt-quiz-time"></span></div>
+        <button class="primary" type="button" id="rt-quiz-go">코드 진행 퀴즈 시작</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="section">
+        <h2>③ 오늘의 프레이즈</h2>
+        <p class="note">오늘 외운 곡의 짧은 구간(2~4음)을 적어 두면, 기타 잡는 날 아래 모음에서 볼 수 있어요. 이 기기에만 저장돼요.</p>
+        <form class="rt-phrase-form" id="rt-phrase-form">
+          <input name="song" placeholder="곡 이름" autocomplete="off" aria-label="곡 이름">
+          <input name="notes" placeholder="구간: 3 2 1 또는 E D C (2~4음)" required autocomplete="off" aria-label="구간">
+          <input name="memo" placeholder="메모 (선택): 후렴 첫 소절, 기타 5프렛 등" autocomplete="off" aria-label="메모">
+          <button class="primary" type="submit">저장</button>
+        </form>
+        <p class="note" id="rt-phrase-note"></p>
+        <h2 id="rt-phrase-count"></h2>
+        <ul class="rt-phrases" id="rt-phrases"></ul>
+      </div>
+    </div>
+  </section>
+
   <!-- quiz -->
   <section class="view tight" id="quiz" hidden>
     <div class="topbar">
@@ -247,6 +300,7 @@
       <button class="ghost" id="quit" type="button">나가기</button>
       <div class="score" id="score" aria-live="polite"></div>
     </div>
+    <div class="rt-quizbar" id="rt-quizbar" hidden><b id="rt-quizbar-time"></b><span id="rt-quizbar-label"></span><button class="ghost" type="button" id="rt-quizbar-back">루틴으로</button></div>
 
     <div class="chart masked" id="chart" aria-label="코드 진행"></div>
     <div class="opts" id="opts" aria-label="보기"></div>
@@ -275,6 +329,7 @@
 <script src="js/audio.js"></script>
 <script src="js/views.js"></script>
 <script src="js/quiz.js"></script>
+<script src="js/routine.js"></script>
 <script src="js/main.js"></script>
 <script src="js/native.js"></script>
 <script src="js/cloud.js"></script>

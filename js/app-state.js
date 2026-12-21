@@ -1,6 +1,7 @@
 /* Device storage, shared state, and the chord chart. */
 /* ---- storage: this device only for now. The log document (ledger.js) is what will be synced;
-   Store.data is worked out from it and is what the screens read. Nothing else touches localStorage. ---- */
+   Store.data is worked out from it and is what the screens read. Only routine.js keeps its own
+   device-only keys (routine days, phrases).  ---- */
 const Store = {
   KEY: 'musichero-log-v2',
   OLD_KEY: 'chord-backing-progress-v1',

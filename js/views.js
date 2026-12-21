@@ -2,7 +2,8 @@
 /* ---- views ---- */
 function show(view) {
   state.view = view;
-  ['home', 'records', 'setup', 'quiz'].forEach((v) => { $('#' + v).hidden = v !== view; });
+  if (view !== 'routine') stopDrone();
+  ['home', 'records', 'setup', 'quiz', 'routine'].forEach((v) => { $('#' + v).hidden = v !== view; });
   document.body.classList.toggle('quizzing', view === 'quiz');
   window.scrollTo(0, 0);
 }
@@ -45,6 +46,7 @@ function renderHome() {
     ql.appendChild(li);
   });
 
+  $('#routine-desc').textContent = '드론 5분 · 퀴즈 10분 · 프레이즈 — ' + routineSummary();
   $('#store-note').hidden = Store.ok;
 }
 /* ---- records: activity calendar (17 weeks) and detailed stats ---- */
@@ -130,6 +132,7 @@ function showHome() {
   clearTimeout(beatTimer);
   if (playing) stop();
   state.phase = 'idle';
+  routineQuiz = false;
   show('home');
   renderHome();
 }

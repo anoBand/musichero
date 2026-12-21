@@ -36,7 +36,7 @@ try {
   await page.goto(URL_);
   await page.waitForTimeout(300);
   check(await ev("document.querySelector('h1').textContent") === 'Music Hero', 'home renders');
-  check(await ev("document.querySelectorAll('#home .mode').length") === 4, 'home lists the three quizzes and review');
+  check(await ev("document.querySelectorAll('#home .mode').length") === 5, 'home lists the routine, three quizzes and review');
   /* unlock 중수: extra XP goes in as a base so it survives reloads like real records */
   await ev("Store.doc.bases.test = { at: Date.now(), data: { xp: 1000 } }; Store.data.xp += 1000; Store.save()");
 
@@ -131,6 +131,45 @@ try {
   await page.click(`.opt >> nth=${(wrongQ + 1) % 9}`);
   check(await ev("Store.data.review.some((r) => r.t === 'qual')"), 'a wrong kind goes to review');
   await page.click('#quit');
+
+  // daily routine: drone + degrees, progression quiz with a 10-minute timer, phrase of the day
+  await page.click('#m-routine');
+  check(await ev("!document.querySelector('#routine').hidden && document.querySelectorAll('#rt-tonics .chip').length === 12 && document.querySelectorAll('#rt-targets .rt-deg').length === 3"), 'routine shows 12 tonics and 1 + two target degrees');
+  await page.click('#rt-tonics [data-pc="7"]');
+  check(await ev("Store.data.pref.droneTonic === 7 && document.querySelector('#rt-targets .ref small').textContent === 'G'"), 'choosing a tonic renames the degrees');
+  await page.click('#rt-drone');
+  await page.waitForTimeout(2300);
+  check(await ev("droneOn() && RoutineStore.day().droneSec >= 1 && document.querySelector('#rt-drone').getAttribute('aria-pressed') === 'true'"), 'drone sounds and its timer counts');
+  await page.click('#rt-targets .rt-deg >> nth=1');
+  await page.waitForTimeout(300);
+  check(await ev('oneShots.length > 0 && droneOn()'), 'a degree button plays its note over the drone');
+  await page.click('#rt-drone-done');
+  check(await ev("RoutineStore.day().drone && document.querySelector('#rt-steps .rt-step').classList.contains('done')"), 'drone step can be marked done');
+  await page.click('#rt-quiz-go');
+  await page.waitForTimeout(2300);
+  check(await ev("state.view === 'quiz' && !droneOn() && !document.querySelector('#rt-quizbar').hidden && RoutineStore.day().quizSec >= 1"), 'routine quiz runs with its timer; drone stops');
+  check(await fits(), 'routine quiz fits one phone screen');
+  await page.click('#quit');
+  check(await ev("state.view === 'routine' && !playing"), 'leaving a routine quiz goes back to the routine');
+  await page.fill('#rt-phrase-form [name=song]', '테스트 곡');
+  await page.fill('#rt-phrase-form [name=notes]', '3 2 1 7 6');
+  await page.click('#rt-phrase-form button[type=submit]');
+  check(await ev('RoutineStore.phrases().length') === 0, 'a phrase longer than 4 notes is refused');
+  await page.fill('#rt-phrase-form [name=notes]', '3 2 1');
+  await page.click('#rt-phrase-form button[type=submit]');
+  check(await ev("RoutineStore.phrases().length === 1 && RoutineStore.day().phrase && document.querySelectorAll('#rt-phrases li').length === 1"), 'a phrase is saved and listed');
+  await page.click('#rt-phrases .rp-del');
+  await page.click('#rt-phrases .rp-del');
+  check(await ev('RoutineStore.phrases().length') === 0, 'a phrase is deleted on the second tap');
+  await page.click('#routine-back');
+  check(await ev("!droneOn() && document.querySelector('#routine-desc').textContent.includes('2/3')"), 'home shows routine progress');
+  await page.click('#m-prog');
+  await page.click('#start');
+  await page.waitForTimeout(1200);
+  const qs = await ev('RoutineStore.day().quizSec');
+  check(await ev("document.querySelector('#rt-quizbar').hidden"), 'a quiz started from home has no routine timer');
+  await page.click('#quit');
+  check(await ev(`RoutineStore.day().quizSec === ${qs}`), 'and does not count toward it');
 
   // records, theme, persistence
   await page.click('#cal');
