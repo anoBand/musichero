@@ -1,6 +1,6 @@
 {
   "name": "musichero",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "description": "Ear training app: hear a backing track, name the chord progression or the key.",
   "scripts": {
