@@ -64,7 +64,7 @@ test('ear quiz: today\'s degrees come up more often, never twice running', () =>
   const count = {};
   let last = null;
   for (let i = 0; i < 4000; i++) {
-    const d = R.pickEarDegree(targets, last, rnd);
+    const d = R.pickEarDegree(R.EAR_DEGREES, targets, last, rnd);
     assert.ok(R.EAR_DEGREES.includes(d));
     assert.notEqual(d, last);
     count[d] = (count[d] || 0) + 1;
@@ -74,4 +74,27 @@ test('ear quiz: today\'s degrees come up more often, never twice running', () =>
   const others = R.EAR_DEGREES.filter((d) => !targets.includes(d));
   const avgOther = others.reduce((n, d) => n + count[d], 0) / others.length;
   targets.forEach((t) => assert.ok(count[t] > avgOther * 1.5, t + ' is favoured'));
+});
+
+test('ear levels: the set grows one step at a time, picks stay inside it, every note resolves to the tonic', () => {
+  assert.deepEqual(R.earLevelPool(0), ['1', '5']);
+  assert.deepEqual(R.earLevelPool(99), R.EAR_DEGREES);
+  for (let n = 1; n < R.EAR_LEVELS.length; n++) {
+    R.EAR_LEVELS[n - 1].forEach((d) => assert.ok(R.EAR_LEVELS[n].includes(d), 'level ' + n + ' keeps ' + d));
+    assert.ok(R.EAR_LEVELS[n].length > R.EAR_LEVELS[n - 1].length);
+  }
+  let seed = 3;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const seen = {};
+  let last = null;
+  for (let i = 0; i < 400; i++) { const d = R.pickEarDegree(R.earLevelPool(0), ['b3', '6'], last, rnd); assert.ok(['1', '5'].includes(d)); seen[d] = 1; last = d; }
+  assert.equal(Object.keys(seen).length, 2, 'with two choices both come up, repeats allowed');
+  const pool = R.earLevelPool(3);
+  last = null;
+  for (let i = 0; i < 400; i++) { const d = R.pickEarDegree(pool, ['4', '7'], last, rnd); assert.ok(pool.includes(d)); assert.notEqual(d, last); last = d; }
+  R.EAR_DEGREES.forEach((d) => {
+    const path = R.EAR_RESOLVE[d];
+    assert.equal(path[0], R.DEGREE_SEMI[d], d + ' starts on itself');
+    assert.ok([0, 12].includes(path[path.length - 1]), d + ' ends on the tonic');
+  });
 });

@@ -400,3 +400,5 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .rp-head { min-width: 0; }
 .rp-head strong, .rp-notes, .rp-memo, .rg-text, .rh-chords { min-width: 0; overflow-wrap: anywhere; }
 .rp-head span { flex: none; white-space: nowrap; }
+.rt-ear-levels .chip { min-height: 36px; padding: 0 10px; font-family: var(--font-data); }
+.rt-ear-up { min-height: 44px; border-color: var(--accent); color: var(--accent); font-weight: 600; }

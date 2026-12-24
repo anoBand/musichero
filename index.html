@@ -252,7 +252,8 @@
     <div class="panel">
       <div class="section">
         <h2>① 드론 위 도수 맞히기 · 5분</h2>
-        <p class="note">이어폰을 끼고 시작하세요. 드론(으뜸음)이 깔린 채로 음 하나가 울리면 몇 도인지 고르세요. 오늘의 도수 두 개가 더 자주 나와요.</p>
+        <p class="note">이어폰을 끼고 시작하세요. 드론(으뜸음)이 깔린 채로 음 하나가 울리면 몇 도인지 고르세요. 답한 뒤에는 그 음이 1로 풀려 가는 소리가 나요. 1·5부터 시작해서, 쉬워지면 한 단계씩 늘려요.</p>
+        <div class="chips rt-ear-levels" id="rt-ear-levels" role="group" aria-label="단계"></div>
         <div class="rt-ear-head"><span id="rt-ear-key"></span><span id="rt-ear-score"></span></div>
         <div class="rt-row">
           <button class="ghost rt-drone" type="button" id="rt-ear-go" aria-pressed="false">▶ 시작</button>
@@ -263,6 +264,7 @@
         <div class="rt-time"><span id="rt-drone-time"></span><button class="ghost" type="button" id="rt-drone-done">완료로 표시</button></div>
         <p class="rt-ear-status" id="rt-ear-status" role="status" aria-live="polite"></p>
         <div class="rt-ear-pad" id="rt-ear-pad" role="group" aria-label="도수"></div>
+        <button class="ghost rt-ear-up" type="button" id="rt-ear-up" hidden></button>
       </div>
     </div>
 

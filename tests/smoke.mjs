@@ -134,18 +134,30 @@ try {
 
   // daily routine: drone + degrees, progression quiz with a 10-minute timer, phrase of the day
   await page.click('#m-routine');
-  check(await ev("!document.querySelector('#routine').hidden && document.querySelectorAll('#rt-ear-pad button').length === 9 && document.querySelector('#rt-guitar').hidden"), 'routine opens on the ear quiz; drone controls stay in the guitar section');
+  check(await ev("!document.querySelector('#routine').hidden && document.querySelectorAll('#rt-ear-pad button').length === 9 && document.querySelectorAll('#rt-ear-pad button:not([hidden])').length === 2 && document.querySelector('#rt-guitar').hidden"), 'routine opens on the ear quiz at level 1·5; drone controls stay in the guitar section');
   await page.click('#rt-ear-go');
   await page.waitForTimeout(2300);
   check(await ev("earOn() && ear.phase === 'ask' && oneShots.length >= 0 && RoutineStore.day().droneSec >= 1 && !document.querySelector('#rt-ear-pad button').disabled"), 'ear quiz: drone on, a note asked, timer counts');
   const deg = await ev('ear.deg');
   await page.click(`#rt-ear-pad [data-deg="${deg}"]`);
   check(await ev("RoutineStore.day().earQ === 1 && RoutineStore.day().earOk === 1 && document.querySelector('#rt-ear-status').textContent.startsWith('맞았어요')"), 'a right degree is counted');
-  await page.waitForTimeout(1200);
+  check(await ev("oneShots.length >= 1"), 'the answer resolves to the tonic');
+  await page.click('#rt-ear-levels [data-lv="5"]');
+  check(await ev("Store.data.pref.earLevel === 5 && document.querySelectorAll('#rt-ear-pad button:not([hidden])').length === 9"), 'a higher level opens more degrees');
+  await page.waitForFunction("ear.phase === 'ask'", null, { timeout: 4000 });
   const deg2 = await ev('ear.deg');
   const wrong = await ev(`EAR_DEGREES.find((d) => d !== '${deg2}')`);
   await page.click(`#rt-ear-pad [data-deg="${wrong}"]`);
   check(await ev("RoutineStore.day().earQ === 2 && RoutineStore.day().earOk === 1 && document.querySelector('#rt-ear-status').textContent.startsWith('정답') && document.querySelector('#rt-ear-pad .ok')"), 'a wrong degree shows the answer');
+  await ev("ear.streak = 10; Store.setPref('earLevel', 1); renderEar(true)");
+  check(await ev("!document.querySelector('#rt-ear-up').hidden"), 'ten right in a row suggests the next level');
+  await page.click('#rt-ear-up');
+  check(await ev("Store.data.pref.earLevel === 2 && document.querySelector('#rt-ear-up').hidden"), 'moving up a level');
+  await ev("Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange'))");
+  check(await ev("!droneOn() && !earOn() && oneShots.length === 0"), 'leaving the app stops the drone and notes');
+  await ev("Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange'))");
+  await page.waitForTimeout(400);
+  check(await ev("!droneOn() && document.querySelector('#rt-ear-go').textContent.includes('시작')"), 'coming back does not start sound by itself');
   await page.click('#rt-drone-done');
   check(await ev("RoutineStore.day().drone && document.querySelector('#rt-steps .rt-step').classList.contains('done')"), 'step 1 can be marked done');
   await page.click('#rt-quiz-go');

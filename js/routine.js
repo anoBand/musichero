@@ -34,22 +34,34 @@ function guitarDone(d) { return !!(d && d.gDrone && d.gPhrase && d.lick && d.lic
 /* ear quiz over the drone: today's two degrees come up 20% of the time each, the other seven share the rest;
    never the same degree twice running */
 const EAR_DEGREES = ['1', '2', 'b3', '3', '4', '5', '6', 'b7', '7'];
-function pickEarDegree(targets, last, rnd) {
+/* the answer set grows a step at a time: 1·5, then 3, 4, 6 one by one, then 2·7, then all (b3·b7) */
+const EAR_LEVELS = [['1', '5'], ['1', '5', '3'], ['1', '5', '3', '4'], ['1', '5', '3', '4', '6'], ['1', '5', '3', '4', '6', '2', '7'], EAR_DEGREES];
+const EAR_LEVEL_LABELS = ['1·5', '+3', '+4', '+6', '+2·7', '+♭3·♭7'];
+const EAR_LEVEL_UP = 10;            /* this many right in a row suggests the next level */
+function earLevelPool(n) { return EAR_LEVELS[Math.max(0, Math.min(EAR_LEVELS.length - 1, Number(n) || 0))]; }
+/* after each answer the tested note walks to the nearest tonic along the major scale (semitones from 1) */
+const EAR_RESOLVE = { 1: [0], 2: [2, 0], b3: [3, 2, 0], 3: [4, 2, 0], 4: [5, 4, 2, 0], 5: [7, 9, 11, 12], 6: [9, 11, 12], b7: [10, 12], 7: [11, 12] };
+/* today's target degrees that are in the set come up 20% of the time each, the rest share what is left;
+   with more than three choices the same degree never comes twice running */
+function pickEarDegree(pool, targets, last, rnd) {
   rnd = rnd || Math.random;
+  const tg = targets.filter((d) => pool.indexOf(d) >= 0);
+  const rest = pool.filter((d) => tg.indexOf(d) < 0);
+  const avoid = pool.length > 3;
   for (let i = 0; i < 20; i++) {
     const r = rnd();
     let deg;
-    if (r < 0.4) deg = targets[r < 0.2 ? 0 : 1];
-    else { const rest = EAR_DEGREES.filter((d) => targets.indexOf(d) < 0); deg = rest[Math.min(rest.length - 1, Math.floor((r - 0.4) / 0.6 * rest.length))]; }
-    if (deg !== last) return deg;
+    if (r < 0.2 * tg.length) deg = tg[Math.min(tg.length - 1, Math.floor(r / 0.2))];
+    else { const x = (r - 0.2 * tg.length) / (1 - 0.2 * tg.length); deg = rest[Math.min(rest.length - 1, Math.floor(x * rest.length))]; }
+    if (!avoid || deg !== last) return deg;
   }
-  return EAR_DEGREES.filter((d) => d !== last)[0];
+  return pool.filter((d) => d !== last)[0];
 }
 /* "3 2 1", "E D C", "3,2,1" → 3 notes; a phrase is 2–4 notes */
 function phraseNoteCount(s) { return String(s).trim().split(/[\s,·-]+/).filter(Boolean).length; }
 
 if (typeof module !== 'undefined') {
-  module.exports = { DEGREE_SEMI, TARGET_PAIRS, EAR_DEGREES, pickEarDegree, targetsFor, moveKeyFor, addHeard, guitarDone, routineDay, routineDone, routineStreak, addDaysR, phraseNoteCount };
+  module.exports = { DEGREE_SEMI, TARGET_PAIRS, EAR_DEGREES, EAR_LEVELS, EAR_RESOLVE, earLevelPool, pickEarDegree, targetsFor, moveKeyFor, addHeard, guitarDone, routineDay, routineDone, routineStreak, addDaysR, phraseNoteCount };
 }
 
 /* ---- device storage ---- */
@@ -114,12 +126,13 @@ function stopDrone(fade) {
 }
 /* ---- ear quiz over the drone ---- */
 const EAR_PER_TONIC = 12;           /* a new tonic every 12 notes */
-const ear = { tonic: 0, deg: null, n: 0, phase: 'idle', token: 0 };
+const ear = { tonic: 0, deg: null, n: 0, phase: 'idle', token: 0, streak: 0 };
+function earLevel() { const n = Number(Store.data.pref.earLevel); return n >= 0 && n < EAR_LEVELS.length ? n : 0; }
 function earOn() { return droneOn() && droneUse === 'ear'; }
 function earMidi(deg) { return 55 + ((ear.tonic - 7 + 12) % 12) + DEGREE_SEMI[deg]; }   /* tonic G3 to F#4 */
 function newEarTonic() { let t; do { t = Math.floor(Math.random() * 12); } while (t === ear.tonic && ear.n); ear.tonic = t; }
 function startEar() {
-  ear.n = 0; ear.deg = null;
+  ear.n = 0; ear.deg = null; ear.streak = 0;
   newEarTonic();
   loadKit().catch(() => {});
   startDrone(ear.tonic);
@@ -143,7 +156,7 @@ function earNext(delay) {
       earNext(1800);
       return;
     }
-    ear.deg = pickEarDegree(targetsFor(today()), ear.deg);
+    ear.deg = pickEarDegree(earLevelPool(earLevel()), targetsFor(today()), ear.deg);
     ear.phase = 'ask';
     playDegree(earMidi(ear.deg));
     renderEar();
@@ -163,9 +176,29 @@ function earAnswer(deg) {
     b.classList.toggle('ok', b.dataset.deg === ear.deg);
     b.classList.toggle('ng', !ok && b.dataset.deg === deg);
   });
-  if (!ok) playDegree(earMidi(ear.deg));
+  ear.streak = ok ? ear.streak + 1 : 0;
+  const len = playResolve(ear.deg);
   renderEar(true);
-  earNext(ok ? 800 : 2000);
+  earNext(len * 1000 + (ok ? 500 : 900));
+}
+/* the tested note, then the steps down (or up) to the tonic; returns how long it takes in seconds */
+const RESOLVE_STEP = 0.42;
+function playResolve(deg) {
+  const path = EAR_RESOLVE[deg] || [0];
+  const base = earMidi('1');
+  if (ensureAudio()) {
+    loadKit().then((kit) => {
+      const t0 = ctx.currentTime + 0.05;
+      path.forEach((semi, i) => playOne(kit.chord, base + semi, t0 + i * RESOLVE_STEP, i === path.length - 1 ? 0.7 : 0.36, 0.75));
+    }).catch(() => {});
+  }
+  return path.length * RESOLVE_STEP + 0.4;
+}
+function setEarLevel(n) {
+  Store.setPref('earLevel', n);
+  ear.streak = 0;
+  if (earOn() && ear.phase === 'ask' && earLevelPool(n).indexOf(ear.deg) < 0) earNext(300);
+  renderEar(ear.phase === 'shown');
 }
 function renderEar(keepMarks) {
   const on = earOn();
@@ -176,7 +209,13 @@ function renderEar(keepMarks) {
   $('#rt-ear-again').disabled = !(on && ear.phase === 'ask');
   $('#rt-ear-key').textContent = on ? '으뜸음 ' + noteLabel(ear.tonic) : '오늘의 도수: ' + targets.join(' · ');
   $('#rt-ear-score').textContent = d.earQ ? '오늘 맞힘 ' + (d.earOk || 0) + '/' + d.earQ : '';
+  const lv = earLevel(), pool = earLevelPool(lv);
+  $$('#rt-ear-levels button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.lv) === lv)));
+  const up = $('#rt-ear-up');
+  up.hidden = !(ear.streak >= EAR_LEVEL_UP && lv < EAR_LEVELS.length - 1);
+  if (!up.hidden) up.textContent = '연속 ' + ear.streak + '개! 다음 단계(' + EAR_LEVEL_LABELS[lv + 1] + ')로 ▶';
   $$('#rt-ear-pad button').forEach((b) => {
+    b.hidden = pool.indexOf(b.dataset.deg) < 0;
     b.disabled = !(on && ear.phase === 'ask');
     b.classList.toggle('target', targets.indexOf(b.dataset.deg) >= 0);
     if (!keepMarks) { b.classList.toggle('ok', false); b.classList.toggle('ng', false); }
@@ -194,6 +233,15 @@ async function playDegree(midi) {
   let kit;
   try { kit = await loadKit(); } catch (e) { return; }
   playOne(kit.chord, midi, ctx.currentTime + 0.004, 0.9, 0.8);
+}
+
+function silenceInBackground() {
+  if (droneOn()) { stopEar(); stopDrone(0.05); }
+  ear.phase = 'idle'; ear.token++;
+  if (playing) stop(null, true);
+  haltSound();
+  if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
+  if (state.view === 'routine') renderDrone();
 }
 
 /* ---- screen ---- */
@@ -390,6 +438,10 @@ function wireRoutine() {
   EAR_DEGREES.forEach((deg) => { const b = el('button', '', deg); b.type = 'button'; b.dataset.deg = deg; pad.appendChild(b); });
   pad.addEventListener('click', (e) => { const b = e.target.closest('button[data-deg]'); if (b) earAnswer(b.dataset.deg); });
   $('#rt-ear-go').addEventListener('click', () => { if (earOn()) stopEar(); else startEar(); renderDrone(); });
+  const lvBox = $('#rt-ear-levels');
+  EAR_LEVEL_LABELS.forEach((t, n) => { const b = el('button', 'chip', t); b.type = 'button'; b.dataset.lv = String(n); lvBox.appendChild(b); });
+  lvBox.addEventListener('click', (e) => { const b = e.target.closest('button[data-lv]'); if (b) setEarLevel(Number(b.dataset.lv)); });
+  $('#rt-ear-up').addEventListener('click', () => setEarLevel(Math.min(EAR_LEVELS.length - 1, earLevel() + 1)));
   $('#rt-ear-again').addEventListener('click', () => { if (earOn() && ear.phase === 'ask') playDegree(earMidi(ear.deg)); });
   $$('.rt-vol-in').forEach((x) => x.addEventListener('input', (e) => {
     const v = Number(e.target.value);
@@ -464,6 +516,8 @@ function wireRoutine() {
     again.textContent = '한 번 더 누르면 지워져요';
     phraseDelArmed = { id: b.dataset.id, t: setTimeout(() => { phraseDelArmed = null; renderPhrases(); }, 4000) };
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && droneOn() && ctx && ctx.state === 'suspended') ctx.resume(); });
+  /* leaving the app (another app, screen off, tab hidden) silences everything; nothing starts again by itself */
+  document.addEventListener('visibilitychange', () => { if (document.hidden) silenceInBackground(); });
+  window.addEventListener('pagehide', silenceInBackground);
   setInterval(routineTick, 1000);
 }
