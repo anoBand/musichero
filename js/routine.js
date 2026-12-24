@@ -90,7 +90,7 @@ let droneUse = null;                /* 'ear' (phone step 1) or 'guitar' (guitar 
 function droneOn() { return !!drone; }
 function droneVolume() { const v = Number(Store.data.pref.droneVol); return v > 0 ? v : 0.6; }
 function droneTonic() { const t = Store.data.pref.droneTonic; return Number.isInteger(t) && t >= 0 && t < 12 ? t : 0; }
-function startDrone(pc) {
+function startDrone(pc, rootMidi) {
   stopDrone(0.05);
   if (!ensureAudio()) return;
   const out = ctx.createGain();
@@ -99,8 +99,8 @@ function startDrone(pc) {
   out.gain.setValueAtTime(0, ctx.currentTime);
   out.gain.linearRampToValueAtTime(0.16 * droneVolume(), ctx.currentTime + 1.2);
   out.connect(lp); lp.connect(bus.intro);
-  let root = 36 + pc;
-  if (root < 40) root += 12;                           /* E2–D#3 */
+  let root = rootMidi || 36 + pc;
+  if (!rootMidi && root < 40) root += 12;              /* guitar day: E2–D#3; the ear quiz passes its own */
   const f = (m) => 440 * Math.pow(2, (m - 69) / 12);
   const oscs = [];
   const add = (midi, type, amp, detune) => {
@@ -111,7 +111,7 @@ function startDrone(pc) {
   add(root, 'sawtooth', 0.35, -4); add(root, 'sawtooth', 0.35, 4);
   add(root + 12, 'triangle', 0.5);
   add(root + 19, 'triangle', 0.3);
-  drone = { out: out, oscs: oscs };
+  drone = { out: out, oscs: oscs, root: root };
 }
 function stopDrone(fade) {
   if (!drone) return;
@@ -135,7 +135,7 @@ function startEar() {
   ear.n = 0; ear.deg = null; ear.streak = 0;
   newEarTonic();
   loadKit().catch(() => {});
-  startDrone(ear.tonic);
+  startDrone(ear.tonic, earMidi('1') - 12);   /* always one octave under the test notes' 1 */
   droneUse = 'ear';
   earNext(1400);
 }
@@ -148,7 +148,7 @@ function earNext(delay) {
     if (tk !== ear.token || !earOn()) return;
     if (ear.n && ear.n % EAR_PER_TONIC === 0 && ear.deg !== null) {
       newEarTonic();
-      startDrone(ear.tonic); droneUse = 'ear';
+      startDrone(ear.tonic, earMidi('1') - 12); droneUse = 'ear';
       ear.deg = null;
       const st = $('#rt-ear-status');
       st.className = 'rt-ear-status';

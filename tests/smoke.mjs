@@ -138,6 +138,8 @@ try {
   await page.click('#rt-ear-go');
   await page.waitForTimeout(2300);
   check(await ev("earOn() && ear.phase === 'ask' && oneShots.length >= 0 && RoutineStore.day().droneSec >= 1 && !document.querySelector('#rt-ear-pad button').disabled"), 'ear quiz: drone on, a note asked, timer counts');
+  check(await ev("drone.root + 12 === earMidi('1')"), 'ear drone root is one octave under the test tonic');
+  check(await ev("(() => { const t = ear.tonic; const ok = Array.from({ length: 12 }, (_, pc) => { ear.tonic = pc; const r = earMidi('1') - 12; return r >= 43 && r <= 54 && (r - pc) % 12 === 0; }).every(Boolean); ear.tonic = t; return ok; })()"), 'for every tonic the drone root is G2–F#3, one octave under 1');
   const deg = await ev('ear.deg');
   await page.click(`#rt-ear-pad [data-deg="${deg}"]`);
   check(await ev("RoutineStore.day().earQ === 1 && RoutineStore.day().earOk === 1 && document.querySelector('#rt-ear-status').textContent.startsWith('맞았어요')"), 'a right degree is counted');
