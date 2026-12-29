@@ -1,7 +1,7 @@
 /* Music Hero service worker.
    Page, scripts, styles and manifest: network first, so a push shows up on the next open; the cache is the offline fallback.
    Samples, icons and fonts: cache first, since they only change with a new file name or VERSION. */
-const VERSION = 'v28';
+const VERSION = 'v27';
 const CACHE = 'musichero-' + VERSION;
 const SHELL = [
   './',
@@ -19,7 +19,6 @@ const SHELL = [
   'js/views.js',
   'js/quiz.js',
   'js/routine.js',
-  'js/improv.js',
   'js/main.js',
   'js/native.js',
   'manifest.webmanifest',

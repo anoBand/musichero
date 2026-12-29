@@ -2,7 +2,6 @@
 /* ---- wiring ---- */
 $('#m-routine').addEventListener('click', openRoutine);
 wireRoutine();
-wireImprov();
 $('#m-prog').addEventListener('click', () => openSetup('prog'));
 $('#m-key').addEventListener('click', () => openSetup('key'));
 $('#m-qual').addEventListener('click', () => openSetup('qual'));

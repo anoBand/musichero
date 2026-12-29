@@ -238,7 +238,6 @@ async function playDegree(midi) {
 function silenceInBackground() {
   if (droneOn()) { stopEar(); stopDrone(0.05); }
   ear.phase = 'idle'; ear.token++;
-  if (state.view === 'improv') impStop();
   if (playing) stop(null, true);
   haltSound();
   if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
