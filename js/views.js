@@ -3,7 +3,8 @@
 function show(view) {
   state.view = view;
   if (view !== 'routine') stopDrone();
-  ['home', 'records', 'setup', 'quiz', 'routine'].forEach((v) => { $('#' + v).hidden = v !== view; });
+  if (view !== 'improv') { clearTimeout(imp.timer); imp.playing = null; }
+  ['home', 'records', 'setup', 'quiz', 'routine', 'improv'].forEach((v) => { $('#' + v).hidden = v !== view; });
   document.body.classList.toggle('quizzing', view === 'quiz');
   window.scrollTo(0, 0);
 }

@@ -64,6 +64,7 @@
         <button class="mode" type="button" id="m-prog"><span class="t">코드 진행 퀴즈</span><span class="d">배킹을 듣고 어떤 진행인지 맞히기</span><span class="go" aria-hidden="true">›</span></button>
         <button class="mode" type="button" id="m-key"><span class="t">키 맞추기</span><span class="d">배킹에 음을 얹어 보며 으뜸음 찾기</span><span class="go" aria-hidden="true">›</span></button>
         <button class="mode" type="button" id="m-qual"><span class="t">코드 종류 맞추기</span><span class="d">코드 하나를 듣고 메이저, 마이너, 7 같은 종류 맞히기</span><span class="go" aria-hidden="true">›</span></button>
+        <button class="mode" type="button" id="m-improv"><span class="t">즉흥 귀: 어색한 쪽 찾기</span><span class="d">솔로 두 개를 듣고 어색한 쪽과 이유 고르기</span><span class="go" aria-hidden="true">›</span></button>
         <button class="mode" type="button" id="m-review"><span class="t">복습</span><span class="d" id="review-desc"></span><span class="go" aria-hidden="true">›</span></button>
       </div>
     </div>
@@ -337,6 +338,39 @@
     </div>
   </section>
 
+  <!-- improvisation ear: two solos, one spoiled in one way -->
+  <section class="view tight" id="improv" hidden>
+    <div class="imp-top">
+      <button class="ghost back" type="button" id="imp-back">‹ 홈</button>
+      <div class="chips" id="imp-levels" role="group" aria-label="난이도">
+        <button class="chip" type="button" data-v="easy" aria-pressed="true">쉬움</button>
+        <button class="chip" type="button" data-v="hard" aria-pressed="false">어려움</button>
+      </div>
+      <span class="imp-score" id="imp-score"></span>
+    </div>
+    <h1>어느 쪽 솔로가 어색할까요?</h1>
+    <p class="note">배킹은 같고, 한쪽만 한 가지를 일부러 망가뜨렸어요.</p>
+    <div class="imp-two" id="imp-play">
+      <button class="ghost rt-drone" type="button" data-s="A" aria-pressed="false">▶ A 듣기</button>
+      <button class="ghost rt-drone" type="button" data-s="B" aria-pressed="false">▶ B 듣기</button>
+    </div>
+    <h2>어색한 쪽</h2>
+    <div class="imp-two" id="imp-side" role="group" aria-label="어색한 쪽">
+      <button class="imp-pick" type="button" data-s="A" aria-pressed="false"><b>A</b></button>
+      <button class="imp-pick" type="button" data-s="B" aria-pressed="false"><b>B</b></button>
+    </div>
+    <h2>이유</h2>
+    <div class="imp-reasons" id="imp-reasons" role="group" aria-label="이유"></div>
+    <p class="rt-ear-status" id="imp-status" role="status" aria-live="polite"></p>
+    <button class="primary" type="button" id="imp-go" disabled>답하기</button>
+    <div class="imp-result" id="imp-result" hidden>
+      <p id="imp-why"></p>
+      <div class="imp-rolls" id="imp-rolls"></div>
+      <p class="note">숫자는 끝음이 그 코드의 몇 도인지예요. 테두리만 있는 음이 망가뜨린 부분이에요.</p>
+      <p class="note" id="imp-weak"></p>
+    </div>
+  </section>
+
   <!-- quiz -->
   <section class="view tight" id="quiz" hidden>
     <div class="topbar">
@@ -376,6 +410,7 @@
 <script src="js/views.js"></script>
 <script src="js/quiz.js"></script>
 <script src="js/routine.js"></script>
+<script src="js/improv.js"></script>
 <script src="js/main.js"></script>
 <script src="js/native.js"></script>
 <script src="js/cloud.js"></script>

@@ -36,7 +36,7 @@ try {
   await page.goto(URL_);
   await page.waitForTimeout(300);
   check(await ev("document.querySelector('h1').textContent") === 'Music Hero', 'home renders');
-  check(await ev("document.querySelectorAll('#home .mode').length") === 5, 'home lists the routine, three quizzes and review');
+  check(await ev("document.querySelectorAll('#home .mode').length") === 6, 'home lists the routine, three quizzes, the improvisation ear and review');
   /* unlock 중수: extra XP goes in as a base so it survives reloads like real records */
   await ev("Store.doc.bases.test = { at: Date.now(), data: { xp: 1000 } }; Store.data.xp += 1000; Store.save()");
 
@@ -131,6 +131,35 @@ try {
   await page.click(`.opt >> nth=${(wrongQ + 1) % 9}`);
   check(await ev("Store.data.review.some((r) => r.t === 'qual')"), 'a wrong kind goes to review');
   await page.click('#quit');
+
+  // improvisation ear: two solos, one spoiled
+  await page.evaluate("showHome()");
+  await page.click('#m-improv');
+  await page.waitForTimeout(1500);
+  check(await ev("imp.playing === 'A' && playing && !!current && oneShots.length > 5"), 'improv: solo A plays over the backing by itself');
+  check(await fits(), 'improv: the question fits one phone screen');
+  check(await ev("document.querySelector('#imp-go').disabled"), 'improv: needs a side and a reason');
+  await page.click('#imp-play [data-s=B]');
+  await page.waitForTimeout(300);
+  check(await ev("imp.playing === 'B' && playing"), 'improv: tapping B switches');
+  await page.click(`#imp-side [data-s=${await ev('imp.q.badSide')}]`);
+  await page.click(`#imp-reasons [data-f=${await ev('imp.q.flaw')}]`);
+  await page.click('#imp-go');
+  check(await ev("imp.phase === 'shown' && !playing && document.querySelector('#imp-status').textContent.startsWith('맞았어요') && document.querySelectorAll('#imp-rolls svg').length === 2 && !!document.querySelector('#imp-rolls .note.bad')"), 'improv: right answer shows both solos');
+  await page.click('#imp-levels [data-v=hard]');
+  await page.waitForTimeout(300);
+  check(await ev("imp.q.level === 'hard' && document.querySelectorAll('#imp-reasons button').length === 4") && await fits(), 'improv: hard adds a fourth reason and still fits');
+  const otherSide = await ev("imp.q.badSide === 'A' ? 'B' : 'A'");
+  await page.click(`#imp-side [data-s=${otherSide}]`);
+  await page.click('#imp-reasons button >> nth=0');
+  await page.click('#imp-go');
+  check(await ev("ImprovStore.load().stats.hard[imp.q.flaw].seen === 1 && ImprovStore.load().stats.hard[imp.q.flaw].ok === 0 && ImprovStore.load().stats.easy[Object.keys(ImprovStore.load().stats.easy)[0]].ok === 1"), 'improv: results are kept per level and flaw');
+  check(await ev('document.documentElement.scrollWidth <= 360'), 'improv: result has no sideways scroll');
+  await page.click('#imp-go');
+  await page.waitForTimeout(500);
+  await page.click('#imp-back');
+  await page.waitForTimeout(200);
+  check(await ev("state.view === 'home' && !playing && !current && oneShots.length === 0"), 'improv: leaving silences everything');
 
   // daily routine: drone + degrees, progression quiz with a 10-minute timer, phrase of the day
   await page.click('#m-routine');
